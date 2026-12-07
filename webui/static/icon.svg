@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2b3445"/>
+      <stop offset="1" stop-color="#151a23"/>
+    </linearGradient>
+    <radialGradient id="lens" cx="0.4" cy="0.38" r="0.7">
+      <stop offset="0" stop-color="#7fb0ff"/>
+      <stop offset="0.45" stop-color="#2f5fbf"/>
+      <stop offset="1" stop-color="#0b1730"/>
+    </radialGradient>
+  </defs>
+  <rect x="8" y="8" width="112" height="112" rx="26" fill="url(#bg)"/>
+  <!-- base -->
+  <rect x="40" y="92" width="48" height="12" rx="6" fill="#d9dde4"/>
+  <rect x="58" y="78" width="12" height="18" rx="3" fill="#c3c8d1"/>
+  <!-- dome -->
+  <circle cx="64" cy="54" r="32" fill="#eef1f5"/>
+  <circle cx="64" cy="54" r="32" fill="none" stroke="#c3c8d1" stroke-width="2"/>
+  <!-- lens -->
+  <circle cx="64" cy="54" r="17" fill="#1b2230"/>
+  <circle cx="64" cy="54" r="12" fill="url(#lens)"/>
+  <circle cx="59.5" cy="49.5" r="3.2" fill="#ffffff" opacity="0.85"/>
+  <!-- status light -->
+  <circle cx="86" cy="36" r="3.5" fill="#3ccf7a"/>
+</svg>

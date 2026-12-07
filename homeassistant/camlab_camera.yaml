@@ -1,0 +1,133 @@
+# --- camlab: YIIOT CB201 pan/tilt camera (local-only firmware on the SD card) ---
+# Paste into configuration.yaml. If you already have any of these top-level sections
+# (rest_command:, rest:, template:, script:), merge the entries into the existing ones.
+# Then Developer Tools > YAML > Check configuration, then restart Home Assistant.
+#
+# The video itself is added separately in the UI: Settings > Devices & services >
+# Add integration > Generic Camera, stream source rtsp://10.0.0.140:554/vs0 (TCP).
+
+rest_command:
+  # One command endpoint for everything; camd validates every value.
+  camlab_cam:
+    url: >-
+      http://10.0.0.140:8080/api?cmd={{ cmd }}{% if v is defined %}&v={{ v }}{% endif %}{% if dir is defined %}&dir={{ dir }}&deg={{ deg | default(15) }}{% endif %}
+    method: get
+    timeout: 5
+
+# Camera state, polled every 10 seconds.
+rest:
+  - resource: http://10.0.0.140:8080/api?cmd=status
+    scan_interval: 10
+    timeout: 5
+    binary_sensor:
+      - name: "Camera white light"
+        unique_id: camlab_cam_white_light_state
+        value_template: "{{ value_json.light.on }}"
+      - name: "Camera night mode"
+        unique_id: camlab_cam_night_state
+        value_template: "{{ value_json.filter == 'night' }}"
+      - name: "Camera internet access"
+        unique_id: camlab_cam_internet
+        device_class: connectivity
+        value_template: "{{ value_json.internet_route }}"
+      - name: "Camera video server"
+        unique_id: camlab_cam_rtsp
+        device_class: running
+        value_template: "{{ value_json.rtsp }}"
+    sensor:
+      - name: "Camera white light level"
+        unique_id: camlab_cam_white_light_level
+        unit_of_measurement: "%"
+        value_template: "{{ value_json.light.level }}"
+      - name: "Camera pan/tilt speed"
+        unique_id: camlab_cam_ptz_speed
+        icon: mdi:speedometer
+        value_template: "{{ value_json.ptz.speed }}"
+      - name: "Camera uptime"
+        unique_id: camlab_cam_uptime
+        device_class: duration
+        unit_of_measurement: s
+        value_template: "{{ value_json.uptime_s }}"
+
+template:
+  - light:
+      - name: "Camera white light"
+        unique_id: camlab_cam_white_light
+        state: "{{ is_state('binary_sensor.camera_white_light', 'on') }}"
+        level: "{{ ((states('sensor.camera_white_light_level') | int(100)) * 255 / 100) | round(0) }}"
+        turn_on:
+          - action: rest_command.camlab_cam
+            data: { cmd: light, v: "on" }
+          - action: homeassistant.update_entity
+            target: { entity_id: binary_sensor.camera_white_light }
+        turn_off:
+          - action: rest_command.camlab_cam
+            data: { cmd: light, v: "off" }
+          - action: homeassistant.update_entity
+            target: { entity_id: binary_sensor.camera_white_light }
+        set_level:
+          - action: rest_command.camlab_cam
+            data:
+              cmd: light
+              v: "{{ [ (brightness * 100 / 255) | round(0) | int, 1 ] | max }}"
+          - action: homeassistant.update_entity
+            target: { entity_id: binary_sensor.camera_white_light }
+
+  # Pan/tilt speed presets (same as the app). The speed is one setting in the camera, shared by
+  # the app and Home Assistant; any other value set from the app shows as unknown here.
+  - select:
+      - name: "Camera pan/tilt speed"
+        unique_id: camlab_cam_ptz_speed_select
+        icon: mdi:speedometer
+        options: "{{ ['Fine', 'Slow', 'Normal', 'Fast'] }}"
+        state: >-
+          {{ {'2': 'Fine', '5': 'Slow', '20': 'Normal', '80': 'Fast'}.get(states('sensor.camera_pan_tilt_speed'), 'unknown') }}
+        select_option:
+          - action: rest_command.camlab_cam
+            data:
+              cmd: speed
+              v: "{{ {'Fine': 2, 'Slow': 5, 'Normal': 20, 'Fast': 80}[option] }}"
+          - action: homeassistant.update_entity
+            target: { entity_id: sensor.camera_pan_tilt_speed }
+
+  - switch:
+      - name: "Camera night mode"
+        unique_id: camlab_cam_night_mode
+        icon: mdi:weather-night
+        state: "{{ is_state('binary_sensor.camera_night_mode', 'on') }}"
+        turn_on:
+          - action: rest_command.camlab_cam
+            data: { cmd: mode, v: night }
+          - action: homeassistant.update_entity
+            target: { entity_id: binary_sensor.camera_night_mode }
+        turn_off:
+          - action: rest_command.camlab_cam
+            data: { cmd: mode, v: day }
+          - action: homeassistant.update_entity
+            target: { entity_id: binary_sensor.camera_night_mode }
+
+script:
+  camlab_cam_left:
+    alias: "Camera pan left"
+    icon: mdi:arrow-left-bold
+    sequence:
+      - action: rest_command.camlab_cam
+        data: { cmd: step, dir: left }
+  camlab_cam_right:
+    alias: "Camera pan right"
+    icon: mdi:arrow-right-bold
+    sequence:
+      - action: rest_command.camlab_cam
+        data: { cmd: step, dir: right }
+  camlab_cam_up:
+    alias: "Camera tilt up"
+    icon: mdi:arrow-up-bold
+    sequence:
+      - action: rest_command.camlab_cam
+        data: { cmd: step, dir: up }
+  camlab_cam_down:
+    alias: "Camera tilt down"
+    icon: mdi:arrow-down-bold
+    sequence:
+      - action: rest_command.camlab_cam
+        data: { cmd: step, dir: down }

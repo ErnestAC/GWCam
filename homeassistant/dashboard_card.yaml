@@ -1,0 +1,34 @@
+# Dashboard card: Edit dashboard > Add card > Manual, paste this.
+# Replace camera.camlab_camera with the entity id the Generic Camera integration created
+# (Settings > Devices & services > Generic Camera > entities).
+type: vertical-stack
+cards:
+  - type: picture-entity
+    entity: camera.camlab_camera
+    camera_view: live
+    show_name: false
+    show_state: false
+  - type: grid
+    columns: 4
+    square: false
+    cards:
+      - type: button
+        icon: mdi:arrow-left-bold
+        tap_action: { action: perform-action, perform_action: script.camlab_cam_left }
+      - type: button
+        icon: mdi:arrow-up-bold
+        tap_action: { action: perform-action, perform_action: script.camlab_cam_up }
+      - type: button
+        icon: mdi:arrow-down-bold
+        tap_action: { action: perform-action, perform_action: script.camlab_cam_down }
+      - type: button
+        icon: mdi:arrow-right-bold
+        tap_action: { action: perform-action, perform_action: script.camlab_cam_right }
+  - type: entities
+    entities:
+      - entity: light.camera_white_light
+      - entity: select.camera_pan_tilt_speed
+        name: Pan/tilt speed
+      - entity: switch.camera_night_mode
+      - entity: binary_sensor.camera_internet_access
+        name: Internet access (should be off)

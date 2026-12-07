@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Camera</title>
+<meta name="theme-color" content="#0f1115">
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171a21; --panel-2: #1e222b; --line: #2a2f3a;
+    --text: #e7e9ee; --muted: #9aa1ae; --accent: #4f8cff; --ok: #3ccf7a; --warn: #f0b429; --bad: #ef5a5a;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  button { font: inherit; color: inherit; }
+
+  .app { display: grid; grid-template-rows: auto 1fr; height: 100%; }
+  header { display: flex; align-items: center; gap: 12px; padding: 12px 18px; border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 17px; font-weight: 600; margin: 0; letter-spacing: .2px; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
+    background: var(--panel); border: 1px solid var(--line); color: var(--muted); font-size: 13px; white-space: nowrap; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .dot.ok { background: var(--ok); } .dot.warn { background: var(--warn); } .dot.bad { background: var(--bad); }
+
+  main { display: grid; grid-template-columns: 1fr 300px; gap: 16px; padding: 16px; min-height: 0; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; overflow: auto; } }
+
+  .stage { position: relative; background: #000; border-radius: var(--radius); overflow: hidden;
+    display: flex; align-items: center; justify-content: center; min-height: 240px; }
+  .stage img { width: 100%; height: 100%; object-fit: contain; display: block; transition: transform .25s ease; }
+  .overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 10px; color: var(--muted); background: rgba(0,0,0,.55); pointer-events: none; transition: opacity .3s; }
+  .overlay.hidden { opacity: 0; }
+  .spinner { width: 28px; height: 28px; border: 3px solid #fff3; border-top-color: #fff; border-radius: 50%; animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .stage-tools { position: absolute; top: 10px; right: 10px; display: flex; gap: 6px; }
+  .icon-btn { width: 38px; height: 38px; border-radius: 10px; border: 1px solid #ffffff22; background: #0009;
+    display: grid; place-items: center; cursor: pointer; backdrop-filter: blur(6px); }
+  .icon-btn:hover { background: #000c; }
+  .icon-btn svg { width: 20px; height: 20px; }
+
+  .dpad-float { position: absolute; bottom: 14px; right: 14px; opacity: .25; transition: opacity .2s; }
+  .stage:hover .dpad-float, .dpad-float:focus-within { opacity: 1; }
+  @media (hover: none) { .dpad-float { opacity: .9; } }
+
+  .dpad { display: grid; grid-template-columns: repeat(3, 52px); grid-template-rows: repeat(3, 52px); gap: 6px; }
+  .dpad button { border-radius: 12px; border: 1px solid #ffffff22; background: #000a; cursor: pointer;
+    display: grid; place-items: center; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .dpad button:hover { background: #000d; }
+  .dpad button.active { background: var(--accent); border-color: var(--accent); }
+  .dpad svg { width: 22px; height: 22px; }
+  .dpad .up { grid-area: 1 / 2; } .dpad .left { grid-area: 2 / 1; } .dpad .right { grid-area: 2 / 3; } .dpad .down { grid-area: 3 / 2; }
+  .dpad .center { grid-area: 2 / 2; display: grid; place-items: center; color: var(--muted); font-size: 11px; }
+
+  aside { display: flex; flex-direction: column; gap: 14px; min-height: 0; overflow: auto; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; }
+  .card h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); margin: 0 0 10px; font-weight: 600; }
+  .row { display: flex; gap: 8px; }
+  .btn { flex: 1; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel-2);
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+  .btn:hover { border-color: #3a4150; }
+  .btn.on { background: #4f8cff22; border-color: var(--accent); color: #cfe0ff; }
+  .btn svg { width: 18px; height: 18px; }
+  .seg { display: flex; background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
+  .seg button { flex: 1; border: 0; background: transparent; padding: 7px; border-radius: 8px; cursor: pointer; color: var(--muted); }
+  .seg button.on { background: var(--accent); color: #fff; }
+  .toggle { display: flex; align-items: center; justify-content: space-between; padding: 6px 0; cursor: pointer; }
+  .toggle input { width: 38px; height: 22px; appearance: none; background: var(--line); border-radius: 999px; position: relative; cursor: pointer; transition: background .2s; }
+  .toggle input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .2s; }
+  .toggle input:checked { background: var(--accent); }
+  .toggle input:checked::after { transform: translateX(16px); }
+  .range { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
+  .range label { flex: 1; }
+  .range input[type=range] { flex: 2; accent-color: var(--accent); }
+  .range output { width: 38px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .sub { font-size: 12px; color: var(--muted); margin: 12px 0 6px; text-transform: uppercase; letter-spacing: .6px; }
+  .btn:disabled, input:disabled { opacity: .45; cursor: not-allowed; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 0; font-size: 13px; }
+  dt { color: var(--muted); } dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+  .hint { color: var(--muted); font-size: 12px; margin-top: 8px; }
+  kbd { background: var(--panel-2); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 0 5px; font-size: 11px; }
+
+  .toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%) translateY(20px); opacity: 0;
+    background: #222833; border: 1px solid var(--line); padding: 10px 16px; border-radius: 10px; transition: all .25s; pointer-events: none; }
+  .toast.show { opacity: 1; transform: translateX(-50%); }
+  .toast.bad { border-color: var(--bad); }
+
+  .stage:fullscreen { border-radius: 0; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>Camera</h1>
+    <div class="chips">
+      <span class="chip" id="chip-cam"><span class="dot"></span><span>Camera</span></span>
+      <span class="chip" id="chip-net" title="The camera has no route to the internet"><span class="dot"></span><span>Internet</span></span>
+      <span class="chip" id="chip-fps"><span class="dot"></span><span>— fps</span></span>
+    </div>
+  </header>
+
+  <main>
+    <section class="stage" id="stage">
+      <img id="video" alt="Live camera view">
+      <div class="overlay" id="overlay"><div class="spinner"></div><div id="overlay-text">Connecting…</div></div>
+
+      <div class="stage-tools">
+        <button class="icon-btn" id="btn-snap" title="Snapshot (S)" aria-label="Snapshot">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+        </button>
+        <button class="icon-btn" id="btn-full" title="Fullscreen (F)" aria-label="Fullscreen">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+        </button>
+      </div>
+
+      <div class="dpad-float">
+        <div class="dpad" id="dpad">
+          <button class="up" data-dir="up" aria-label="Tilt up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 15l6-6 6 6"/></svg></button>
+          <button class="left" data-dir="left" aria-label="Pan left"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M15 6l-6 6 6 6"/></svg></button>
+          <div class="center">PTZ</div>
+          <button class="right" data-dir="right" aria-label="Pan right"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 6l6 6-6 6"/></svg></button>
+          <button class="down" data-dir="down" aria-label="Tilt down"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg></button>
+        </div>
+      </div>
+    </section>
+
+    <aside>
+      <div class="card">
+        <h2>View</h2>
+        <div class="seg" id="quality">
+          <button data-q="sd">SD · 640</button>
+          <button data-q="hd">HD · 1280</button>
+        </div>
+        <label class="toggle" style="margin-top:10px" title="Done in the camera, so Home Assistant sees it too">Flip image 180° (camera)<input type="checkbox" id="opt-flip"></label>
+        <label class="toggle">Swap left / right<input type="checkbox" id="opt-swap"></label>
+        <label class="toggle">Swap up / down<input type="checkbox" id="opt-swapv"></label>
+        <div class="sub">Pan/tilt speed</div>
+        <div class="seg" id="speed-presets" title="Slow and Fine move gently, for lining up a shot">
+          <button data-v="2">Fine</button>
+          <button data-v="5">Slow</button>
+          <button data-v="20">Normal</button>
+          <button data-v="80">Fast</button>
+        </div>
+        <div class="range"><label for="speed">Speed</label><input type="range" id="speed" min="1" max="200" step="1"><output id="speed-out"></output></div>
+        <div class="hint">Hold an arrow to keep moving. Keys: <kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> move, <kbd>S</kbd> snapshot, <kbd>F</kbd> fullscreen.</div>
+      </div>
+
+      <div class="card">
+        <h2>Lights</h2>
+        <label class="toggle">White light<input type="checkbox" id="light-on"></label>
+        <div class="range"><label for="light-level">Brightness</label><input type="range" id="light-level" min="5" max="100" step="5"><output id="light-out"></output></div>
+        <div class="sub">Infrared</div>
+        <label class="toggle">IR LEDs<input type="checkbox" id="ir-on"></label>
+        <div class="row" style="margin:6px 0 4px">
+          <div class="seg" id="filter" style="flex:1">
+            <button data-f="day">Filter: Day</button>
+            <button data-f="night">Filter: Night</button>
+          </div>
+        </div>
+        <div class="sub">Presets</div>
+        <div class="row">
+          <button class="btn" data-mode="day" id="btn-day">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>Day</button>
+          <button class="btn" data-mode="night" id="btn-night">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>Night</button>
+        </div>
+        <div class="hint">Day: IR LEDs off, filter in. Night: filter out, IR LEDs on. The white light is separate.</div>
+      </div>
+
+      <div class="card">
+        <h2>Status</h2>
+        <dl>
+          <dt>Camera</dt><dd id="st-ip">—</dd>
+          <dt>Uptime</dt><dd id="st-up">—</dd>
+          <dt>Video server</dt><dd id="st-rtsp">—</dd>
+          <dt>Pan/tilt</dt><dd id="st-ptz">—</dd>
+          <dt>White light</dt><dd id="st-light">—</dd>
+          <dt>IR LEDs / filter</dt><dd id="st-ir">—</dd>
+          <dt>Internet</dt><dd id="st-net">—</dd>
+          <dt>Viewers</dt><dd id="st-view">—</dd>
+        </dl>
+      </div>
+    </aside>
+  </main>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const video = $("video"), stage = $("stage"), overlay = $("overlay"), overlayText = $("overlay-text");
+  const prefs = Object.assign({ q: "sd", swap: false, swapv: false }, JSON.parse(localStorage.getItem("camlab") || "{}"));
+  const save = () => localStorage.setItem("camlab", JSON.stringify(prefs));
+
+  // ---------- toast ----------
+  let toastTimer;
+  function toast(msg, bad = false) {
+    const t = $("toast"); t.textContent = msg; t.className = "toast show" + (bad ? " bad" : "");
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.className = "toast", 2200);
+  }
+
+  // ---------- video ----------
+  let connectTimer, watchTimer;
+  function connect() {
+    clearTimeout(connectTimer);
+    overlay.classList.remove("hidden"); overlayText.textContent = "Connecting…";
+    video.src = `/stream.mjpg?q=${prefs.q}&t=${Date.now()}`;
+    // MJPEG load events are inconsistent across browsers; watch for the first decoded frame instead.
+    clearInterval(watchTimer);
+    const started = Date.now();
+    watchTimer = setInterval(() => {
+      if (video.naturalWidth > 0) { overlay.classList.add("hidden"); clearInterval(watchTimer); }
+      else if (Date.now() - started > 20000) { clearInterval(watchTimer); reconnect("No video from camera"); }
+    }, 300);
+  }
+  function reconnect(reason) {
+    overlay.classList.remove("hidden"); overlayText.textContent = (reason || "Stream lost") + " — retrying…";
+    video.removeAttribute("src");
+    connectTimer = setTimeout(connect, 2500);
+  }
+  video.addEventListener("error", () => reconnect("Stream lost"));
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) { video.removeAttribute("src"); clearInterval(watchTimer); }  // stop streaming in background tabs
+    else connect();
+  });
+
+  // ---------- view options ----------
+  function applyView() {
+    $("opt-swap").checked = prefs.swap; $("opt-swapv").checked = prefs.swapv;
+    document.querySelectorAll("#quality button").forEach(b => b.classList.toggle("on", b.dataset.q === prefs.q));
+  }
+  $("quality").addEventListener("click", (e) => {
+    const q = e.target.closest("button")?.dataset.q; if (!q || q === prefs.q) return;
+    prefs.q = q; save(); applyView(); connect();
+  });
+  $("opt-flip").addEventListener("change", (e) => send("flip", { v: e.target.checked ? "1" : "0" }));
+  $("opt-swap").addEventListener("change", (e) => { prefs.swap = e.target.checked; save(); });
+  $("opt-swapv").addEventListener("change", (e) => { prefs.swapv = e.target.checked; save(); });
+
+  // ---------- commands ----------
+  let lastStatus = null;
+  async function send(cmd, params = {}, quiet = false) {
+    try {
+      const qs = new URLSearchParams({ cmd, ...params });
+      const r = await fetch(`/api/ctl?${qs}`, { method: "POST" });
+      const j = await r.json();
+      if (!j.ok) { if (!quiet) toast(j.error || "Camera did not accept the command", true); return false; }
+      if (j.ptz) { lastStatus = j; renderControls(j); }
+      return true;
+    } catch { if (!quiet) toast("Can't reach the server", true); return false; }
+  }
+
+  // Screen direction -> camera command, accounting for the flip and the swap preference.
+  function mapDir(dir) {
+    const opposite = { left: "right", right: "left", up: "down", down: "up" };
+    let d = dir;
+    if (lastStatus && lastStatus.flip) d = opposite[d];               // picture rotated 180°: both axes invert
+    if (prefs.swap && (d === "left" || d === "right")) d = opposite[d];
+    if (prefs.swapv && (d === "up" || d === "down")) d = opposite[d];
+    return d;
+  }
+
+  // ---------- pan/tilt: press = start moving, release = stop ----------
+  // The camera stops by itself ~1.2 s after the last "move", so a lost release can't run it forever;
+  // while held, "move" is re-sent as a keep-alive.
+  const KEEPALIVE_MS = 400;
+  let holdTimer = null, holdBtn = null;
+  function startMove(dir, btn) {
+    stopMove(false);
+    holdBtn = btn; btn?.classList.add("active");
+    const d = mapDir(dir);
+    send("move", { dir: d });
+    holdTimer = setInterval(() => send("move", { dir: d }, true), KEEPALIVE_MS);
+  }
+  function stopMove(sendStop = true) {
+    const wasMoving = holdTimer !== null;
+    clearInterval(holdTimer); holdTimer = null;
+    holdBtn?.classList.remove("active"); holdBtn = null;
+    if (sendStop && wasMoving) send("stop", {}, true);
+  }
+  $("dpad").querySelectorAll("button").forEach(btn => {
+    btn.addEventListener("pointerdown", (e) => { e.preventDefault(); btn.setPointerCapture(e.pointerId); startMove(btn.dataset.dir, btn); });
+    ["pointerup", "pointercancel", "lostpointercapture"].forEach(ev => btn.addEventListener(ev, stopMove));
+    btn.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); send("step", { dir: mapDir(btn.dataset.dir), deg: 10 }); } });
+  });
+  window.addEventListener("blur", () => stopMove());
+
+  const keyDir = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down" };
+  const held = new Set();
+  window.addEventListener("keydown", (e) => {
+    if (e.target.matches("input, textarea")) return;
+    if (keyDir[e.key]) {
+      e.preventDefault();
+      if (held.has(e.key)) return;  // ignore OS key-repeat; our own timer repeats
+      held.add(e.key);
+      startMove(keyDir[e.key], $("dpad").querySelector(`[data-dir="${keyDir[e.key]}"]`));
+    } else if (e.key === "s" || e.key === "S") snapshot();
+    else if (e.key === "f" || e.key === "F") fullscreen();
+  });
+  window.addEventListener("keyup", (e) => { if (keyDir[e.key]) { held.delete(e.key); if (!held.size) stopMove(); } });
+
+  // ---------- speed ----------
+  $("speed").addEventListener("input", (e) => { $("speed-out").textContent = e.target.value; });
+  $("speed").addEventListener("change", (e) => send("speed", { v: e.target.value }));
+  $("speed-presets").addEventListener("click", (e) => {
+    const v = e.target.closest("button")?.dataset.v;
+    if (!v) return;
+    $("speed").value = v; $("speed-out").textContent = v;
+    markSpeed(+v);
+    send("speed", { v });
+  });
+  function markSpeed(v) {
+    document.querySelectorAll("#speed-presets button").forEach(b => b.classList.toggle("on", +b.dataset.v === v));
+  }
+
+  // ---------- lights ----------
+  $("light-on").addEventListener("change", (e) => send("light", { v: e.target.checked ? $("light-level").value : "off" }));
+  $("light-level").addEventListener("input", (e) => { $("light-out").textContent = e.target.value + "%"; });
+  $("light-level").addEventListener("change", (e) => send("light", { v: e.target.value }));
+  $("ir-on").addEventListener("change", (e) => send("irled", { v: e.target.checked ? "on" : "off" }));
+  $("filter").addEventListener("click", (e) => { const f = e.target.closest("button")?.dataset.f; if (f) send("filter", { v: f }); });
+  document.querySelectorAll("[data-mode]").forEach(b => b.addEventListener("click", async () => {
+    if (await send("mode", { v: b.dataset.mode })) toast(b.dataset.mode === "night" ? "Night mode" : "Day mode");
+  }));
+
+  // Reflect the camera's state in the controls (skip a slider the user is dragging).
+  function renderControls(cam) {
+    if (!cam || !cam.ptz) return;
+    const active = document.activeElement;
+    if (active !== $("speed")) { $("speed").value = cam.ptz.speed; $("speed-out").textContent = cam.ptz.speed; }
+    markSpeed(cam.ptz.speed);
+    $("light-on").checked = cam.light.on;
+    $("light-on").disabled = !cam.light.driver; $("light-level").disabled = !cam.light.driver;
+    if (active !== $("light-level")) { $("light-level").value = Math.max(5, cam.light.level); $("light-out").textContent = Math.max(5, cam.light.level) + "%"; }
+    $("ir-on").checked = cam.ir_led;
+    $("opt-flip").checked = !!cam.flip;
+    document.querySelectorAll("#filter button").forEach(b => b.classList.toggle("on", b.dataset.f === cam.filter));
+    $("btn-day").classList.toggle("on", !cam.ir_led && cam.filter === "day");
+    $("btn-night").classList.toggle("on", cam.ir_led && cam.filter === "night");
+  }
+
+  // ---------- snapshot (HD; any flip is already applied by the camera) ----------
+  async function snapshot() {
+    try {
+      const r = await fetch(`/snapshot.jpg?q=hd&t=${Date.now()}`);
+      if (!r.ok) throw new Error(await r.text());
+      const bmp = await createImageBitmap(await r.blob());
+      const c = document.createElement("canvas"); c.width = bmp.width; c.height = bmp.height;
+      const g = c.getContext("2d");
+      g.drawImage(bmp, 0, 0);
+      const a = document.createElement("a");
+      const d = new Date(), z = (n) => String(n).padStart(2, "0");
+      const ts = `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}-${z(d.getHours())}-${z(d.getMinutes())}-${z(d.getSeconds())}`;
+      a.download = `camera-${ts}.jpg`;
+      a.href = c.toDataURL("image/jpeg", 0.92);
+      a.click();
+      toast("Snapshot saved");
+    } catch (e) { toast("Snapshot failed", true); }
+  }
+  $("btn-snap").addEventListener("click", snapshot);
+
+  function fullscreen() {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else stage.requestFullscreen?.();
+  }
+  $("btn-full").addEventListener("click", fullscreen);
+
+  // ---------- status ----------
+  function chip(id, state, text) {
+    const c = $(id); c.querySelector(".dot").className = "dot " + state; c.lastElementChild.textContent = text;
+  }
+  function fmtUptime(s) {
+    if (s == null) return "—";
+    const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+    return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m ${s % 60}s`;
+  }
+  async function refresh() {
+    try {
+      const j = await (await fetch("/api/status")).json();
+      const cam = j.camera, st = j.streams[prefs.q];
+      $("st-ip").textContent = j.camera_ip;
+      if (cam.reachable) {
+        chip("chip-cam", "ok", "Camera online");
+        const blocked = !cam.internet_route;
+        chip("chip-net", blocked ? "ok" : "warn", blocked ? "Internet blocked" : "Internet reachable");
+        $("st-up").textContent = fmtUptime(cam.uptime_s);
+        $("st-rtsp").textContent = cam.rtsp ? "running" : "stopped";
+        $("st-ptz").textContent = !cam.ptz.ready ? "unavailable" : cam.ptz.moving ? `moving ${cam.ptz.moving}` : `ready · speed ${cam.ptz.speed}`;
+        $("st-light").textContent = !cam.light.driver ? "no driver" : cam.light.on ? `on · ${cam.light.level}%` : "off";
+        $("st-ir").textContent = `${cam.ir_led ? "on" : "off"} / ${cam.filter}`;
+        $("st-net").textContent = blocked ? "blocked" : "reachable";
+        lastStatus = cam;
+        renderControls(cam);
+      } else {
+        chip("chip-cam", "bad", "Camera offline"); chip("chip-net", "", "Internet ?");
+        ["st-up", "st-rtsp", "st-ptz", "st-light", "st-ir", "st-net"].forEach(id => $(id).textContent = "—");
+      }
+      chip("chip-fps", st.fps > 0 ? "ok" : (st.error ? "bad" : ""), st.fps > 0 ? `${st.fps} fps` : (st.error ? "No video" : "— fps"));
+      $("st-view").textContent = Object.values(j.streams).reduce((n, s) => n + s.viewers, 0);
+    } catch {
+      chip("chip-cam", "bad", "Server offline");
+    }
+  }
+
+  applyView();
+  connect();
+  refresh();
+  setInterval(refresh, 3000);
+})();
+</script>
+</body>
+</html>

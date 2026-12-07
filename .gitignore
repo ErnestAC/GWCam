@@ -1,0 +1,21 @@
+# Large or private material that stays local (see README "Repository layout")
+/backup-original/
+/re/
+/toolchain/
+/anyka-fw/
+/snapshots/
+/Factory.zip
+/Factory-diag.zip
+# Binaries for the card; build them with camd/build.sh and rtsp/build.sh
+/Factory-final/Factory/custom/
+/Factory-diag/Factory/custom/
+# Build output
+out/
+linklibs/
+__pycache__/
+*.pyc
+# Never commit Wi-Fi credentials or the camera's saved settings
+wifi.txt
+camlab.conf
+.vscode/
+devmode
