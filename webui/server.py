@@ -297,7 +297,7 @@ class Handler(BaseHTTPRequestHandler):
         self._send(HTTPStatus.OK, json.dumps(body), JSON)
 
 
-def make_server(camera="10.0.0.140", port=8090, bind="127.0.0.1", sd_fps=20, hd_fps=20):
+def make_server(camera="10.0.0.140", port=8090, bind="127.0.0.1", sd_fps=15, hd_fps=15):
     """Build the HTTP server (not started). port=0 picks a free port: see srv.server_address."""
     Handler.camera = camera
     Handler.hubs = {
@@ -322,8 +322,8 @@ def main():
     ap.add_argument("--camera", default="10.0.0.140", help="camera IP (default 10.0.0.140)")
     ap.add_argument("--port", type=int, default=8090)
     ap.add_argument("--bind", default="127.0.0.1", help="address to listen on (0.0.0.0 = whole network)")
-    ap.add_argument("--sd-fps", type=int, default=20)
-    ap.add_argument("--hd-fps", type=int, default=20)
+    ap.add_argument("--sd-fps", type=int, default=15)
+    ap.add_argument("--hd-fps", type=int, default=15)
     a = ap.parse_args()
 
     srv = make_server(a.camera, a.port, a.bind, a.sd_fps, a.hd_fps)

@@ -236,11 +236,11 @@ static int register_signal(void)
  *   /tmp/camlab.video contains e.g. "mode=night flip=1"
  *   mode=day|night : image processor day (colour) or night (black and white, for IR) profile
  *   flip=0|1       : rotate 180 degrees at the sensor (flip + mirror), for ceiling mounting
- * Sensor frame rate follows the mode: 20 fps by day (smoother; 25 overloads the encoder), 15 fps at night (longer exposure,
- * brighter picture). The library's own automatic fps switching is turned off so it can't override this.
+ * Sensor frame rate is a flat 15 fps day and night (25 overloads the encoder; 15 gives longer exposure and headroom).
+ * The library's own automatic fps switching is turned off so it can't override this.
  * camd owns the IR LEDs and IR-cut filter; this only switches the image processing. */
 #define CAMLAB_VIDEO_CTL "/tmp/camlab.video"
-#define CAMLAB_DAY_FPS   20   /* tested 2026-12-06: 25 breaks the 720p stream on this chip, 20 is clean */
+#define CAMLAB_DAY_FPS   15   /* flat 15 fps day and night. Tested 2026-12-06: 25 breaks the 720p stream, 20 is clean */
 #define CAMLAB_NIGHT_FPS 15
 
 static void *camlab_video_ctl_th(void *arg)

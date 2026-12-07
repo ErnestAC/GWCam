@@ -43,11 +43,12 @@ Startup log: `/tmp/camlab.log`. camd log: `/tmp/camd.log`. Video server log: `/t
 
 | Stream | URL | Notes |
 |---|---|---|
-| HD | `rtsp://10.0.0.140:554/vs0` | 1280×720 H.264 + G.711 audio. 20 fps by day, 15 fps at night |
+| HD | `rtsp://10.0.0.140:554/vs0` | 1280×720 H.264 + G.711 audio. 15 fps day and night |
 | SD | `rtsp://10.0.0.140:554/vs1` | 640×480, the full 16:9 view squeezed to 4:3. Stretch it back to 16:9 for display |
 
-- 25 fps overloads the encoder and breaks the 720p stream. 20 fps is clean with the app plus one
-  more viewer, and degrades at 4 simultaneous RTSP clients. Measure with `tools/fpstest.sh`.
+- The sensor runs at a flat 15 fps. 25 fps overloads the encoder and breaks the 720p stream; 20 fps
+  was clean with the app plus one more viewer, and degraded at 4 simultaneous RTSP clients.
+  Measure with `tools/fpstest.sh`.
 - 640×360 or 640×352 on the SD stream crops the picture and corrupts the colours on this scaler,
   so SD stays at 640×480.
 - The video server (`rtsp/`, a modified vendor `ak_rtsp_demo`) reads `/tmp/camlab.video`, which
